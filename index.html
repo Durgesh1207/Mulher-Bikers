@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mulher Bike Ride</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#map{position:absolute;inset:0;background:#222}
+#bike{position:absolute;left:50%;top:50%;width:26px;height:46px;margin:-23px 0 0 -13px;z-index:900;pointer-events:none;transition:none}
+.hud{position:absolute;z-index:1000;color:#fff;text-shadow:0 1px 3px #000;font-weight:700;pointer-events:none}
+#sc{top:10px;left:12px;font-size:20px}#tm{top:10px;right:12px;font-size:20px}#sp{top:40px;left:12px;font-size:15px}
+#ar{top:10px;left:50%;margin-left:-20px;width:40px;height:40px;font-size:30px;text-align:center;line-height:40px}
+.pad{position:absolute;bottom:16px;z-index:1000;display:flex;gap:10px}
+.pad button{width:66px;height:66px;border-radius:50%;border:2px solid #fff8;background:#0008;color:#fff;font-size:22px;font-weight:700;touch-action:none}
+#L{left:14px}#R{right:14px}
+#ov{position:absolute;inset:0;z-index:2000;background:#000b;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#ov h1{margin:0 0 8px}#ov p{max-width:380px;line-height:1.5}
+#go{padding:14px 36px;font-size:20px;border:0;border-radius:12px;background:#f5b700;color:#000;font-weight:700;margin-top:10px}
+</style></head><body>
+<div id="map"></div>
+<svg id="bike" viewBox="0 0 26 46"><rect x="10" y="4" width="6" height="38" rx="3" fill="#e63946" stroke="#fff" stroke-width="1.5"/><rect x="2" y="9" width="22" height="3.5" rx="1.7" fill="#222" stroke="#fff" stroke-width="1"/><circle cx="13" cy="26" r="5" fill="#222" stroke="#fff" stroke-width="1.5"/><circle cx="13" cy="26" r="2" fill="#f5b700"/></svg>
+<div class="hud" id="sc">Coins 0</div><div class="hud" id="tm">90</div><div class="hud" id="sp">0 km/h</div><div class="hud" id="ar">➤</div>
+<div class="pad" id="padL" style="left:14px"><button id="bL">◀</button><button id="bR">▶</button></div>
+<div class="pad" style="right:14px"><button id="bB">B</button><button id="bG">GO</button></div>
+<div id="ov"><h1>Mulher Bike Ride</h1><p>Ride over the satellite map of Mulher village, Baglan, Nashik. Collect all the yellow coins in 90 seconds. The arrow at the top points to the nearest coin.</p><p>Keys: arrow keys or WASD. Phone: on-screen buttons.</p><button id="go">Start</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var C0=[20.78139,74.06389],MULT=5,MAXV=22,NC=25,RAD=800,TIME=90;
+var map=L.map("map",{center:C0,zoom:17,zoomControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,tap:false});
+map.attributionControl.setPrefix(false);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,maxNativeZoom:17,attribution:"Tiles © Esri"}).addTo(map);
+var P,H,V,coins,score,left,run=false,last=0,K={};
+function mlat(m){return m/111320}function mlng(m){return m/(111320*Math.cos(P[0]*Math.PI/180))}
+function dist(a,b){var dy=(a[0]-b[0])*111320,dx=(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180);return Math.sqrt(dx*dx+dy*dy)}
+function bear(a,b){var dy=(b[0]-a[0])*111320,dx=(b[1]-a[1])*111320*Math.cos(a[0]*Math.PI/180);return Math.atan2(dx,dy)*180/Math.PI}
+function reset(){
+ if(coins)coins.forEach(function(c){map.removeLayer(c.m)});
+ P=C0.slice();H=0;V=0;score=0;left=TIME;coins=[];
+ for(var i=0;i<NC;i++){var r=RAD*Math.sqrt(Math.random()),a=Math.random()*6.2832;
+  var p=[C0[0]+mlat(r*Math.cos(a)),C0[1]+mlng(r*Math.sin(a))];
+  coins.push({p:p,m:L.circleMarker(p,{radius:9,color:"#fff",weight:2,fillColor:"#f5b700",fillOpacity:1}).addTo(map)})}
+ map.setView(P,17,{animate:false});hud();
+}
+function hud(){document.getElementById("sc").textContent="Coins "+score+" / "+NC;document.getElementById("tm").textContent=Math.ceil(left);
+ document.getElementById("sp").textContent=Math.round(Math.abs(V)*3.6)+" km/h";
+ var best=null,bd=1e9;coins.forEach(function(c){if(!c.got){var d=dist(P,c.p);if(d<bd){bd=d;best=c}}});
+ var ar=document.getElementById("ar");if(best){ar.style.display="block";ar.style.transform="rotate("+(bear(P,best.p)-90)+"deg)"}else ar.style.display="none"}
+function loop(t){
+ if(!run)return;var dt=Math.min(0.05,(t-last)/1000||0);last=t;
+ var gas=K.up,brk=K.down,l=K.left,r=K.right;
+ if(gas)V+=12*dt;else if(brk)V-=20*dt;else V-=Math.sign(V)*Math.min(Math.abs(V),4*dt);
+ V=Math.max(-5,Math.min(MAXV,V));
+ var st=Math.min(1,Math.abs(V)/6)*(V<0?-1:1);
+ if(l)H-=115*dt*st;if(r)H+=115*dt*st;
+ var rad=H*Math.PI/180,m=V*MULT*dt;
+ P=[P[0]+mlat(m*Math.cos(rad)),P[1]+mlng(m*Math.sin(rad))];
+ map.setView(P,17,{animate:false});
+ document.getElementById("bike").style.transform="rotate("+H+"deg)";
+ coins.forEach(function(c){if(!c.got&&dist(P,c.p)<28){c.got=true;map.removeLayer(c.m);score++}});
+ left-=dt;hud();
+ if(score>=NC||left<=0){run=false;finish();return}
+ requestAnimationFrame(loop)}
+function finish(){var o=document.getElementById("ov");o.style.display="flex";
+ o.querySelector("h1").textContent=score>=NC?"You collected all coins!":"Time up";
+ o.querySelectorAll("p")[0].textContent="Coins: "+score+" / "+NC+(score>=NC?" – time left "+Math.ceil(left)+"s":"");
+ o.querySelectorAll("p")[1].textContent="Tap Play again to try a new coin layout.";
+ document.getElementById("go").textContent="Play again"}
+document.getElementById("go").onclick=function(){document.getElementById("ov").style.display="none";reset();run=true;last=performance.now();requestAnimationFrame(loop)};
+var KM={ArrowUp:"up",w:"up",W:"up",ArrowDown:"down",s:"down",S:"down",ArrowLeft:"left",a:"left",A:"left",ArrowRight:"right",d:"right",D:"right"};
+addEventListener("keydown",function(e){if(KM[e.key]){K[KM[e.key]]=true;e.preventDefault()}});
+addEventListener("keyup",function(e){if(KM[e.key])K[KM[e.key]]=false});
+[["bL","left"],["bR","right"],["bG","up"],["bB","down"]].forEach(function(x){var b=document.getElementById(x[0]);
+ b.addEventListener("pointerdown",function(e){e.preventDefault();K[x[1]]=true});
+ ["pointerup","pointerleave","pointercancel"].forEach(function(ev){b.addEventListener(ev,function(){K[x[1]]=false})})});
+reset();
+</script></body></html>
